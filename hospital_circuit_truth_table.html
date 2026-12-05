@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hospital Alarm – Circuit & Truth Table</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#eef3f6;color:#12303f}
+  header{padding:10px 18px;background:#12303f;color:#fff}
+  header h1{margin:0;font-size:18px} header p{margin:2px 0 0;font-size:12px;opacity:.8}
+  main{display:flex;flex-wrap:wrap;gap:14px;padding:14px;align-items:flex-start}
+  .card{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.12);padding:12px}
+  #circ{flex:1 1 640px;min-width:320px}
+  #tt{flex:0 0 420px}
+  svg{width:100%;height:auto;display:block}
+  .sw{cursor:pointer}
+  .sw rect{fill:#dde7ee;stroke:#607d8b;stroke-width:2;rx:8}
+  .sw.on rect{fill:#e53935;stroke:#b71c1c}
+  .sw.on.m rect{fill:#2e7d32;stroke:#1b5e20}
+  .sw text{pointer-events:none;font-weight:700}
+  .wire{fill:none;stroke:#90a4ae;stroke-width:3;stroke-linejoin:round}
+  .wire.on{stroke:#e53935;stroke-dasharray:10 6;animation:flow .6s linear infinite;filter:drop-shadow(0 0 3px #e53935)}
+  @keyframes flow{to{stroke-dashoffset:-16}}
+  .gate{fill:#fff;stroke:#12303f;stroke-width:2.5}
+  .gate.on{fill:#ffe0e0}
+  .lamp{fill:#b0bec5;stroke:#546e7a;stroke-width:2}
+  .lamp.on{fill:#ff3b30;filter:drop-shadow(0 0 8px #ff3b30)}
+  .lamp.door.on{fill:#2ecc71;filter:drop-shadow(0 0 8px #2ecc71)}
+  .lbl{font-size:13px;fill:#12303f;font-weight:600}
+  .sm{font-size:11px;fill:#546e7a}
+  table{border-collapse:collapse;width:100%;font-size:13px;text-align:center}
+  th{background:#12303f;color:#fff;padding:5px 3px;font-size:12px}
+  th.o{background:#455a64}
+  td{padding:4px 3px;border-bottom:1px solid #e3eaee;font-family:Consolas,monospace}
+  tr{cursor:pointer}
+  tr:hover td{background:#f3f8fb}
+  tr.cur td{background:#fff3b0;font-weight:700}
+  td.b1{color:#c62828} td.b0{color:#90a4ae}
+  td.d1{color:#2e7d32}
+  td.sep{border-left:2px solid #12303f}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  button{padding:7px 12px;border:0;border-radius:8px;background:#1976d2;color:#fff;font-weight:600;cursor:pointer}
+  button.g{background:#607d8b}
+  .eq{font-family:Consolas,monospace;font-size:13px;line-height:1.7;margin-top:8px;background:#eef3f6;border-radius:8px;padding:8px 10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Hospital Alarm System – Interactive Logic Circuit &amp; Truth Table</h1>
+  <p>Click the input switches (V, C, F, M) or any truth-table row. Red flowing wire = logic 1.</p>
+</header>
+<main>
+  <div class="card" id="circ"><svg id="svg" viewBox="0 0 960 500"></svg></div>
+  <div class="card" id="tt">
+    <b>Truth Table</b> <span class="sm" style="font-size:11px;color:#546e7a">(click a row)</span>
+    <table id="tbl"></table>
+    <div class="btns">
+      <button id="auto">▶ Auto-cycle rows</button>
+      <button class="g" id="reset">Reset</button>
+    </div>
+    <div class="eq">
+      STAFF = V + C<br>
+      GOV&nbsp;&nbsp; = F<br>
+      ALARM = V + C + F<br>
+      DOOR&nbsp; = ALARM + M = V + C + F + M
+    </div>
+  </div>
+</main>
+
+<script>
+const NS='http://www.w3.org/2000/svg';
+const S={V:0,C:0,F:0,M:0};
+const OR=(a,b)=>a||b?1:0, BUF=a=>a?1:0;
+function calc(s){
+  const staff=OR(s.V,s.C), alarm=OR(staff,s.F), gov=BUF(s.F), door=OR(alarm,s.M);
+  return {staff,alarm,gov,door};
+}
+function el(tag,attrs,parent){
+  const e=document.createElementNS(NS,tag);
+  for(const k in attrs)e.setAttribute(k,attrs[k]);
+  (parent||svg).appendChild(e);return e;
+}
+const svg=document.getElementById('svg');
+
+/* ---- wires: [points, signal function] ---- */
+const O=()=>calc(S);
+const wires=[
+ [[[100,100],[160,100],[160,112],[224,112]],()=>S.V],
+ [[[100,150],[160,150],[160,138],[224,138]],()=>S.C],
+ [[[275,125],[340,125],[340,202],[404,202]],()=>O().staff],
+ [[[340,125],[780,125]],()=>O().staff],
+ [[[100,270],[140,270],[140,228],[404,228]],()=>S.F],
+ [[[140,270],[140,335],[220,335]],()=>S.F],
+ [[[265,335],[780,335]],()=>O().gov],
+ [[[455,215],[780,215]],()=>O().alarm],
+ [[[520,215],[520,412],[564,412]],()=>O().alarm],
+ [[[100,438],[564,438]],()=>S.M],
+ [[[615,425],[780,425]],()=>O().door]
+].map(([pts,f])=>({f,e:el('polyline',{class:'wire',points:pts.map(p=>p.join(',')).join(' ')})}));
+
+/* junction dots */
+[[340,125],[140,270],[520,215]].forEach(p=>el('circle',{cx:p[0],cy:p[1],r:5,fill:'#12303f'}));
+
+/* ---- gates ---- */
+const gates=[];
+function orGate(x,y,name,out){
+  const g=el('path',{class:'gate',d:`M${x},${y} C${x+15},${y} ${x+40},${y+5} ${x+55},${y+25} C${x+40},${y+45} ${x+15},${y+50} ${x},${y+50} C${x+10},${y+35} ${x+10},${y+15} ${x},${y} Z`});
+  el('text',{x:x+8,y:y-8,class:'lbl'}).textContent=name+'  OR';
+  gates.push([g,out]);
+}
+orGate(220,100,'G1',()=>O().staff);
+orGate(400,190,'G2',()=>O().alarm);
+orGate(560,400,'G4',()=>O().door);
+const bg=el('path',{class:'gate',d:'M220,310 L265,335 L220,360 Z'});
+el('text',{x:222,y:302,class:'lbl'}).textContent='G3  BUFFER';
+gates.push([bg,()=>O().gov]);
+
+/* ---- input switches ---- */
+const sws={};
+[['V','Ventilator',100],['C','Camera',150],['F','Fire',270],['M','Manual btn',438]].forEach(([k,name,y])=>{
+  const g=el('g',{class:'sw'+(k==='M'?' m':'')});
+  el('rect',{x:20,y:y-20,width:80,height:40},g);
+  el('text',{x:60,y:y-2,'text-anchor':'middle','font-size':16},g).textContent=k;
+  el('text',{x:60,y:y+13,'text-anchor':'middle','font-size':10},g).textContent=name;
+  g.addEventListener('click',()=>{S[k]^=1;update();});
+  sws[k]=g;
+});
+/* labels for inputs */
+el('text',{x:20,y:60,class:'sm'}).textContent='INPUTS';
+el('text',{x:780,y:60,class:'sm'}).textContent='OUTPUTS';
+
+/* ---- output lamps ---- */
+const lamps=[
+ ['staff',125,'Staff Call','Calling hospital staff','Idle',''],
+ ['alarm',215,'Alarm','Buzzer / beacon ON','Off',''],
+ ['gov',335,'Gov. Services Call','Calling fire / govt','Idle',''],
+ ['door',425,'Door','OPEN','CLOSED','door']
+].map(([key,y,name,onT,offT,cls])=>{
+  const c=el('circle',{cx:800,cy:y,r:14,class:'lamp '+cls});
+  el('text',{x:822,y:y-4,class:'lbl'}).textContent=name;
+  const t=el('text',{x:822,y:y+12,class:'sm'});
+  return {key,c,t,onT,offT};
+});
+
+/* ---- truth table ---- */
+const tbl=document.getElementById('tbl');
+tbl.innerHTML='<tr><th>V</th><th>C</th><th>F</th><th>M</th><th class="o" style="border-left:2px solid #fff">STAFF</th><th class="o">GOV</th><th class="o">ALARM</th><th class="o">DOOR</th></tr>';
+const rows=[];
+for(let i=0;i<16;i++){
+  const s={V:(i>>3)&1,C:(i>>2)&1,F:(i>>1)&1,M:i&1}, o=calc(s);
+  const tr=document.createElement('tr');
+  const cell=(v,extra='')=>`<td class="${v?'b1':'b0'} ${extra}">${v}</td>`;
+  tr.innerHTML=cell(s.V)+cell(s.C)+cell(s.F)+cell(s.M)+cell(o.staff,'sep')+cell(o.gov)+cell(o.alarm)+`<td class="${o.door?'d1':'b0'}">${o.door}</td>`;
+  tr.onclick=()=>{Object.assign(S,s);update();};
+  tbl.appendChild(tr);rows.push({tr,s});
+}
+
+/* ---- update everything ---- */
+function update(){
+  const o=calc(S);
+  for(const k in sws)sws[k].classList.toggle('on',!!S[k]);
+  wires.forEach(w=>w.e.classList.toggle('on',!!w.f()));
+  gates.forEach(([g,f])=>g.classList.toggle('on',!!f()));
+  lamps.forEach(l=>{const v=o[l.key];l.c.classList.toggle('on',!!v);l.t.textContent=v?l.onT:l.offT;});
+  rows.forEach(r=>r.tr.classList.toggle('cur',r.s.V==S.V&&r.s.C==S.C&&r.s.F==S.F&&r.s.M==S.M));
+}
+
+/* ---- auto cycle + reset ---- */
+let timer=null,idx=0;
+const ab=document.getElementById('auto');
+ab.onclick=()=>{
+  if(timer){clearInterval(timer);timer=null;ab.textContent='▶ Auto-cycle rows';return;}
+  ab.textContent='⏸ Stop';
+  timer=setInterval(()=>{Object.assign(S,rows[idx%16].s);idx++;update();},1200);
+};
+document.getElementById('reset').onclick=()=>{
+  if(timer){clearInterval(timer);timer=null;ab.textContent='▶ Auto-cycle rows';}
+  S.V=S.C=S.F=S.M=0;idx=0;update();
+};
+update();
+</script>
+</body>
+</html>

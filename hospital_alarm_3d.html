@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hospital Alarm System – Logic Gates 3D Simulation</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;overflow:hidden;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#cfe3ee;color:#12303f}
+  canvas{display:block}
+  .panel{position:fixed;background:rgba(255,255,255,.93);border-radius:12px;padding:12px 14px;box-shadow:0 4px 18px rgba(0,0,0,.25);font-size:13px}
+  #ctrl{left:12px;top:12px;width:210px}
+  #logic{right:12px;top:12px;width:280px}
+  h3{margin:0 0 8px;font-size:14px}
+  button{display:block;width:100%;margin:5px 0;padding:8px;border:0;border-radius:8px;background:#dde7ee;font-weight:600;cursor:pointer;text-align:left}
+  button.on{background:#e53935;color:#fff}
+  button.mb.on{background:#2e7d32}
+  .row{display:flex;align-items:center;gap:8px;margin:5px 0}
+  .dot{width:14px;height:14px;border-radius:50%;background:#b0bec5;flex:none;border:1px solid #607d8b}
+  .dot.on{background:#ff3b30;box-shadow:0 0 8px #ff3b30}
+  .dot.g.on{background:#2ecc71;box-shadow:0 0 8px #2ecc71}
+  .gate{font-family:Consolas,monospace;font-size:12px;background:#eef3f6;border-radius:6px;padding:3px 6px;flex:1}
+  #hint{left:50%;bottom:10px;transform:translateX(-50%);font-size:12px;padding:6px 12px}
+  #banner{position:fixed;left:50%;top:12px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+  .b{padding:7px 16px;border-radius:20px;color:#fff;font-weight:700;display:none;animation:bl .6s infinite alternate}
+  @keyframes bl{to{opacity:.55}}
+</style>
+</head>
+<body>
+<div id="banner">
+  <div class="b" id="bAlarm" style="background:#d32f2f">🚨 ALARM ON</div>
+  <div class="b" id="bStaff" style="background:#1976d2">📞 Calling Hospital Staff…</div>
+  <div class="b" id="bGov" style="background:#e65100">📞 Calling Fire / Government Services…</div>
+</div>
+
+<div class="panel" id="ctrl">
+  <h3>Inputs (click to toggle)</h3>
+  <button id="V">Ventilator Alarm</button>
+  <button id="C">Camera Distress Alarm</button>
+  <button id="F">Fire Alarm</button>
+  <button id="M" class="mb">Manual Door Button</button>
+  <button id="S">🔊 Sound: ON</button>
+  <button id="R">Reset all</button>
+</div>
+
+<div class="panel" id="logic">
+  <h3>Logic Gates (live)</h3>
+  <div class="row"><span class="dot" id="dV"></span>V Ventilator</div>
+  <div class="row"><span class="dot" id="dC"></span>C Camera</div>
+  <div class="row"><span class="dot" id="dF"></span>F Fire</div>
+  <div class="row"><span class="dot g" id="dM"></span>M Manual button</div>
+  <hr>
+  <div class="row"><span class="dot" id="g1"></span><span class="gate">G1: OR(V, C) → STAFF CALL</span></div>
+  <div class="row"><span class="dot" id="g2"></span><span class="gate">G2: OR(G1, F) → ALARM</span></div>
+  <div class="row"><span class="dot" id="g3"></span><span class="gate">G3: BUFFER(F) → GOV CALL</span></div>
+  <div class="row"><span class="dot g" id="g4"></span><span class="gate">G4: OR(G2, M) → DOOR OPEN</span></div>
+</div>
+
+<div class="panel" id="hint">Drag = orbit 360° · Scroll = zoom · You can also click the ventilator, camera, fire bin or green wall button</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ---------- LOGIC ---------- */
+const S = {V:0,C:0,F:0,M:0};
+const OR  = (a,b)=> a||b ? 1:0;
+const BUF = a => a ? 1:0;
+let L = {};
+function compute(){
+  L.staff = OR(S.V,S.C);      // G1
+  L.alarm = OR(L.staff,S.F);  // G2
+  L.gov   = BUF(S.F);         // G3
+  L.door  = OR(L.alarm,S.M);  // G4
+}
+const $ = id=>document.getElementById(id);
+function ui(){
+  compute();
+  ['V','C','F','M'].forEach(k=>{ $(k).classList.toggle('on',!!S[k]); $('d'+k).classList.toggle('on',!!S[k]); });
+  $('g1').classList.toggle('on',!!L.staff); $('g2').classList.toggle('on',!!L.alarm);
+  $('g3').classList.toggle('on',!!L.gov);   $('g4').classList.toggle('on',!!L.door);
+  $('bAlarm').style.display = L.alarm?'block':'none';
+  $('bStaff').style.display = L.staff?'block':'none';
+  $('bGov').style.display   = L.gov?'block':'none';
+}
+function toggle(k){ S[k]^=1; ui(); }
+['V','C','F','M'].forEach(k=>$(k).onclick=()=>toggle(k));
+let sound=true;
+$('S').onclick=()=>{sound=!sound;$('S').textContent='🔊 Sound: '+(sound?'ON':'OFF');};
+$('R').onclick=()=>{S.V=S.C=S.F=S.M=0;ui();};
+
+/* ---------- SCENE ---------- */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xcfe3ee);
+scene.fog = new THREE.Fog(0xcfe3ee,25,60);
+const camera = new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.1,200);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,0.9));
+const sun = new THREE.DirectionalLight(0xffffff,0.6); sun.position.set(5,10,6); scene.add(sun);
+
+const mat = (c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6},o));
+function box(w,h,d,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);parent.add(o);return o;}
+
+// floor
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(10,8),mat(0xdfe9ee));
+floor.rotation.x=-Math.PI/2; scene.add(floor);
+const stripe = new THREE.Mesh(new THREE.PlaneGeometry(10,.3),mat(0x4fb3a8));
+stripe.rotation.x=-Math.PI/2; stripe.position.set(0,.01,2.2); scene.add(stripe);
+const out = new THREE.Mesh(new THREE.PlaneGeometry(200,200),mat(0xa7c4b5));
+out.rotation.x=-Math.PI/2; out.position.y=-.02; scene.add(out);
+
+// walls (planes, visible from inside only so orbit never gets blocked)
+const wallM = new THREE.MeshStandardMaterial({color:0xf4f8fa,roughness:.9});
+function wall(w,h,x,y,z,ry){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),wallM);m.position.set(x,y,z);m.rotation.y=ry;scene.add(m);return m;}
+wall(8,3.2,0,1.6,4,Math.PI);          // front (faces inside)
+wall(8,3.2,-5,1.6,0,Math.PI/2);       // left
+wall(8,3.2,5,1.6,0,-Math.PI/2);       // right
+wall(3.8,3.2,-3.1,1.6,-4,0);          // back-left
+wall(3.8,3.2,3.1,1.6,-4,0);           // back-right
+wall(2.4,.8,0,2.8,-4,0);              // back lintel
+// door frame + sliding panels
+const doorM = mat(0x78909c,{metalness:.4});
+const dl = box(1.2,2.4,.08,doorM,-.6,1.2,-3.96);
+const dr = box(1.2,2.4,.08,doorM, .6,1.2,-3.96);
+box(2.5,.1,.15,mat(0x37474f),0,2.45,-3.95);
+// hospital cross sign
+const red=mat(0xe53935);
+box(.9,.3,.05,red,-3.1,2.4,-3.95); box(.3,.9,.05,red,-3.1,2.4,-3.95);
+// manual button on wall
+const btn = box(.35,.35,.1,mat(0x2e7d32,{emissive:0x0a3d12}),2.2,1.3,-3.9);
+btn.userData.k='M';
+box(.5,.5,.04,mat(0x263238),2.2,1.3,-3.96);
+
+// alarm beacon above door
+const beacon = new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,.3,16),mat(0x550000,{emissive:0x000000}));
+beacon.position.set(0,3,-3.85); scene.add(beacon);
+const beaconLight = new THREE.PointLight(0xff2200,0,9); beaconLight.position.set(0,2.8,-3.2); scene.add(beaconLight);
+box(.6,.08,.3,mat(0x333333),0,2.83,-3.88);
+
+// ---- bed + patient
+const bed = new THREE.Group(); bed.position.set(-2,0,0); scene.add(bed);
+box(1.1,.35,2.4,mat(0x90a4ae),0,.45,0,bed);
+box(1.0,.2,2.3,mat(0xffffff),0,.7,0,bed);
+box(1.05,.05,1.3,mat(0x4fc3f7),0,.83,.45,bed);               // blanket
+box(.5,.12,.4,mat(0xffffff),0,.85,-.95,bed);                // pillow
+[[-.5,-1.1],[.5,-1.1],[-.5,1.1],[.5,1.1]].forEach(p=>box(.06,.3,.06,mat(0x455a64),p[0],.15,p[1],bed));
+const patient = new THREE.Group(); bed.add(patient);
+const head = new THREE.Mesh(new THREE.SphereGeometry(.17,20,16),mat(0xf1c9a5)); head.position.set(0,.98,-.95); patient.add(head);
+box(.5,.2,.9,mat(0xb3e5fc),0,.93,-.2,patient);              // torso gown
+box(.14,.12,.8,mat(0xf1c9a5),-.32,.9,-.1,patient);
+box(.14,.12,.8,mat(0xf1c9a5), .32,.9,-.1,patient);
+// IV stand
+box(.04,1.8,.04,mat(0xb0bec5),-1.0,.9,-.6,scene).position.x=-3.1;
+box(.2,.3,.1,mat(0xe3f2fd),-3.1,1.7,-.6);
+
+// ---- ventilator
+const vent = new THREE.Group(); vent.position.set(-3.7,0,-1.0); scene.add(vent);
+box(.7,.1,.7,mat(0x37474f),0,.1,0,vent);
+box(.08,.8,.08,mat(0x607d8b),-.25,.5,0,vent); box(.08,.8,.08,mat(0x607d8b),.25,.5,0,vent);
+const ventBody = box(.7,.6,.5,mat(0xeceff1),0,1.05,0,vent); ventBody.userData.k='V';
+// screen texture
+const sc = document.createElement('canvas'); sc.width=256; sc.height=160;
+const sctx = sc.getContext('2d'); const scTex = new THREE.CanvasTexture(sc);
+const screen = new THREE.Mesh(new THREE.PlaneGeometry(.5,.34),new THREE.MeshBasicMaterial({map:scTex}));
+screen.position.set(0,1.08,.26); screen.userData.k='V'; vent.add(screen);
+// hose
+const hose = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-3.4,1.0,-1.0),new THREE.Vector3(-2.9,.7,-1.1),
+  new THREE.Vector3(-2.5,1.0,-1.0),new THREE.Vector3(-2,1.0,-.95)]),30,.025,8),mat(0x80cbc4));
+scene.add(hose);
+
+// ---- CCTV camera on right wall
+const cam = new THREE.Group(); cam.position.set(4.8,2.7,0); scene.add(cam);
+box(.15,.3,.15,mat(0x455a64),.1,.1,0,cam);
+const camBody = new THREE.Mesh(new THREE.BoxGeometry(.5,.22,.22),mat(0x263238)); camBody.userData.k='C'; cam.add(camBody);
+const lens = new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.1,12),mat(0x111111)); lens.rotation.z=Math.PI/2; lens.position.x=-.28; lens.userData.k='C'; cam.add(lens);
+const camLed = new THREE.Mesh(new THREE.SphereGeometry(.035,10,10),new THREE.MeshBasicMaterial({color:0x330000})); camLed.position.set(0,.13,0); cam.add(camLed);
+cam.lookAt(-2,.9,0); cam.rotateY(Math.PI/2*0); // aim at bed
+cam.rotation.set(0,0,0); cam.lookAt(new THREE.Vector3(-2,.9,0));
+cam.rotateY(Math.PI/2);
+
+// ---- fire bin + flame
+const bin = new THREE.Mesh(new THREE.CylinderGeometry(.3,.25,.5,16),mat(0x546e7a)); bin.position.set(3.2,.25,2.6); bin.userData.k='F'; scene.add(bin);
+const flames=[];
+for(let i=0;i<4;i++){
+  const f=new THREE.Mesh(new THREE.ConeGeometry(.16-i*.02,.6+i*.1,10),new THREE.MeshBasicMaterial({color:i%2?0xff8800:0xff3300,transparent:true,opacity:.9}));
+  f.position.set(3.2+(i-1.5)*.08,.8,2.6+(i%2)*.06); f.userData.k='F'; f.visible=false; scene.add(f); flames.push(f);
+}
+const fireLight = new THREE.PointLight(0xff6600,0,6); fireLight.position.set(3.2,1,2.6); scene.add(fireLight);
+// fire extinguisher / sprinkler detector
+box(.25,.06,.25,mat(0xffffff),3.2,3.15,2.6);
+
+// ---- decor: cabinet, chairs, monitor stand
+box(1.2,.9,.5,mat(0xcfd8dc),3.8,.45,-3.6); box(1.2,.05,.52,mat(0x90a4ae),3.8,.92,-3.6);
+box(.5,.5,.5,mat(0x8d6e63),0,.25,2.8); box(.5,.5,.5,mat(0x8d6e63),1,.25,2.8);
+box(.5,.04,.35,mat(0x1565c0),3.8,.98,-3.6);
+
+// ---- floating call labels
+function label(text,col){
+  const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');
+  x.fillStyle=col;x.beginPath();x.roundRect?x.roundRect(4,4,504,120,28):x.rect(4,4,504,120);x.fill();
+  x.fillStyle='#fff';x.font='bold 44px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(text,256,66);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));
+  s.scale.set(2.4,.6,1);s.visible=false;scene.add(s);return s;
+}
+const staffLbl = label('📞 CALLING STAFF','#1976d2'); staffLbl.position.set(-2.5,2.6,-.5);
+const govLbl   = label('📞 CALLING FIRE DEPT','#e65100'); govLbl.position.set(3.2,2.4,2.6);
+const alarmLbl = label('🚨 ALARM ON','#d32f2f'); alarmLbl.position.set(0,3.5,-3.6);
+label; 
+
+/* ---------- ORBIT (360°, focused on centre) ---------- */
+const target = new THREE.Vector3(0,1,0);
+let theta=Math.PI/5, phi=1.05, radius=13;
+function placeCam(){
+  phi=Math.max(.15,Math.min(Math.PI/2-.02,phi)); radius=Math.max(4,Math.min(30,radius));
+  camera.position.set(
+    target.x+radius*Math.sin(phi)*Math.sin(theta),
+    target.y+radius*Math.cos(phi),
+    target.z+radius*Math.sin(phi)*Math.cos(theta));
+  camera.lookAt(target);
+}
+let drag=false,lx=0,ly=0,moved=0;
+const el=renderer.domElement;
+el.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;moved=0;el.setPointerCapture(e.pointerId);});
+el.addEventListener('pointermove',e=>{
+  if(!drag)return; const dx=e.clientX-lx,dy=e.clientY-ly; lx=e.clientX;ly=e.clientY; moved+=Math.abs(dx)+Math.abs(dy);
+  theta-=dx*.006; phi-=dy*.006; placeCam();
+});
+el.addEventListener('pointerup',e=>{drag=false; if(moved<5) pick(e);});
+el.addEventListener('wheel',e=>{e.preventDefault();radius*=1+e.deltaY*.001;placeCam();},{passive:false});
+
+// click-to-toggle objects
+const ray=new THREE.Raycaster(), mouse=new THREE.Vector2();
+function pick(e){
+  mouse.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+  ray.setFromCamera(mouse,camera);
+  const hit=ray.intersectObjects(scene.children,true).find(h=>h.object.userData.k);
+  if(hit) toggle(hit.object.userData.k);
+}
+
+/* ---------- SOUND ---------- */
+let ac=null,lastBeep=0;
+addEventListener('pointerdown',()=>{if(!ac)try{ac=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}},{once:true});
+function beep(freq){
+  if(!ac)return; const o=ac.createOscillator(),g=ac.createGain();
+  o.type='square';o.frequency.value=freq;g.gain.value=.05;o.connect(g);g.connect(ac.destination);
+  o.start();o.stop(ac.currentTime+.18);
+}
+
+/* ---------- ANIMATE ---------- */
+let doorOpen=0; const clock=new THREE.Clock();
+function drawScreen(t){
+  const x=sctx; x.fillStyle=S.V?'#3b0000':'#001a14'; x.fillRect(0,0,256,160);
+  x.strokeStyle=S.V?'#ff4444':'#33ff99'; x.lineWidth=3; x.beginPath();
+  for(let i=0;i<256;i++){
+    const y=80+(S.V?(Math.random()-.5)*60:Math.sin((i+t*120)*.08)*28);
+    i?x.lineTo(i,y):x.moveTo(i,y);
+  }
+  x.stroke();
+  x.fillStyle=S.V?'#ff6666':'#9fffd0'; x.font='bold 20px monospace';
+  x.fillText(S.V?'!! VENT FAULT':'VENT OK  SpO2 98',10,24);
+  scTex.needsUpdate=true;
+}
+function loop(){
+  requestAnimationFrame(loop);
+  const t=clock.getElapsedTime(), dt=clock.getDelta();
+  const blink = Math.sin(t*10)>0;
+
+  // door slides
+  doorOpen += ((L.door?1:0)-doorOpen)*.06;
+  dl.position.x=-.6-doorOpen*1.15; dr.position.x=.6+doorOpen*1.15;
+
+  // beacon & alarm
+  beacon.material.emissive.setHex(L.alarm&&blink?0xff0000:0x000000);
+  beacon.material.color.setHex(L.alarm&&blink?0xff3322:0x550000);
+  beaconLight.intensity=L.alarm&&blink?2.2:0;
+
+  // camera LED + patient distress shaking
+  camLed.material.color.setHex(S.C&&blink?0xff0000:(S.C?0x440000:0x00aa33));
+  patient.position.x=S.C?Math.sin(t*40)*.02:0;
+  patient.rotation.z=S.C?Math.sin(t*25)*.04:0;
+
+  // manual button glow
+  btn.material.emissive.setHex(S.M?0x33ff66:0x0a3d12);
+
+  // fire
+  flames.forEach((f,i)=>{f.visible=!!S.F; f.scale.y=1+Math.sin(t*14+i*2)*.3; f.scale.x=1+Math.sin(t*11+i)*.15; f.rotation.y=t*3;});
+  fireLight.intensity=S.F?1.5+Math.sin(t*18)*.6:0;
+
+  // labels
+  staffLbl.visible=!!L.staff&&blink||!!L.staff&&Math.sin(t*10)>-.6;
+  govLbl.visible=!!L.gov; alarmLbl.visible=!!L.alarm&&blink;
+
+  drawScreen(t);
+
+  // sound
+  if(L.alarm&&sound&&ac&&t-lastBeep>.45){lastBeep=t;beep(blink?880:660);}
+  renderer.render(scene,camera);
+}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+ui(); placeCam(); loop();
+</script>
+</body>
+</html>
